@@ -53,71 +53,8 @@ if __name__ == "__main__":
     for t in threads:
         t.join()
 
-    threads = []
-
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 1)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 2)))
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join()
-
-    time.sleep(2)
-
-    threads = []
-
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 1)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 2)))
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join()
-
     time.sleep(5)
-    threads = []
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 2)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 3)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 4)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
-
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join()
-
-
-    time.sleep(5)
-    threads = []
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 2)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 3)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 4)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
-
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join()
-
-
-    time.sleep(5)
+    
     threads = []
     threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 2)))
     threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 3)))

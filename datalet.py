@@ -12,17 +12,23 @@ class Datalet(Process):
 
         self.bufferSize = 1024
         self.encoding = 'utf8'
+        self.endString = "\r\n"
+        self.responseMessages = {
+            "stored" : "STORED",
+            "notStored" : "NOT-STORED",
+            "end" : "END"
+        }
 
     def __read(self, connection, key):
         try:
             response = ''
             if key not in self.kvStore:
-                response = 'None'
+                response = f"{self.responseMessages['end']}{self.endString}"
             else:
-                response = self.kvStore[key][1]
+                value = self.kvStore[key][1]
+                response = f"VALUE {key} {value[1]} {value[2]}{self.endString} - {value[0]}{self.endString} - {self.responseMessages['end']}{self.endString}"
 
-            response = response.encode(self.encoding)
-            connection.send(response)
+            connection.send(response.encode(self.encoding))
         except Exception as e:
             print(f"[Datalet Exception] at Node {self.id} for Read : {e}")
 
@@ -33,8 +39,8 @@ class Datalet(Process):
                 self.kvStore[key] = (counter, value)
                 threadLockHandle.release()
 
-            response = b'ACK'
-            connection.send(response)
+            response = self.responseMessages['stored'] + self.endString
+            connection.send(response.encode())
         except Exception as e:
             print(f"[Datalet Exception] at Node {self.id} for Read : {e}")
 
@@ -42,10 +48,11 @@ class Datalet(Process):
         return message.split(" ")[1]
 
     def __fetchValue(self, message):
-        return message.split(" ")[2]
+        message = message.split(" ")
+        return [message[2], message[3], message[4]]
 
     def __fetchCounter(self, message):
-        return int(message.split(" ")[3])
+        return int(message.split(" ")[5])
 
     def run(self):
         print(f'[Datalet Info] at Node {self.id} : running at port {self.port}')

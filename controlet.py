@@ -38,7 +38,7 @@ class Controlet(Process):
             controlet = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             controlet.connect((self.controletsInfo[id]['host'], self.controletsInfo[id]['port']))
 
-            controlet.send(request.encode(self.encoding))
+            controlet.send(("".join(request)).encode(self.encoding))
 
             response = controlet.recv(self.bufferSize)
             return response
@@ -50,13 +50,19 @@ class Controlet(Process):
         try:
             if self.consistency == 'Eventual':
                 response = self.__sendRequestsToDatalet(self.id , self.__getRequestForDatalet(key))
-                connection.send(response)
+                response = response.decode(self.encoding).split(" - ")
+                for res in response:
+                    connection.send(res.encode(self.encoding))
         except Exception as e:
             print(f"[Controlet Exception] at Node {self.id} for Read : {e}")
 
-    def __write(self, connection, request):
+    def __write(self, connection, message):
         try:
-            key , value = self.__fetchKey(request) , self.__fetchValue(request)
+            request = message.split("\r\n")
+            keyString = request[0].split(" ")
+            valueString = "".join(request[1:])
+
+            key, value, flag, length = keyString[1], valueString, keyString[2], keyString[4]
 
             def eventual( key, value ):
                 #get Mapped Server for the Object
@@ -64,7 +70,7 @@ class Controlet(Process):
                 # If current server is the mapped server, send requests to all the datalets to update their local-kvStore
                 if mappedId == self.id :
                     self.counter = self.counter + 1
-                    dataletRequest = self.__setRequestForDatalet(key, value, self.counter)
+                    dataletRequest = self.__setRequestForDatalet(key, value, flag, length, self.counter)
                     for index in self.dataletsInfo:
                         if index != self.id:
                             threading.Thread(target=(self.__sendRequestsToDatalet), args=(index, dataletRequest)).start()
@@ -73,7 +79,7 @@ class Controlet(Process):
                     connection.send(response)
                 #Else, Forward the request to the mapped server for the object
                 else:
-                    response = self.__sendRequestsToControlet( mappedId, request )
+                    response = self.__sendRequestsToControlet( mappedId, message )
                     connection.send(response)
 
             if self.consistency == 'Eventual':
@@ -92,8 +98,8 @@ class Controlet(Process):
         return self.__encode(f"get {key}")
 
 
-    def __setRequestForDatalet(self, key, value, counter):
-        return self.__encode(f"set {key} {value} {counter}")
+    def __setRequestForDatalet(self, key, value, flag, length, counter):
+        return self.__encode(f"set {key} {value} {flag} {length} {counter}")
 
     def __encode(self, request):
         return request.encode(self.encoding)
@@ -107,6 +113,28 @@ class Controlet(Process):
     def __fetchValue(self, message):
         return message.split(" ")[2]
 
+    def __recieveData(self, connection):
+        data = b''
+        while(1):
+            chunk = connection.recv(self.bufferSize)
+            data = data+ chunk
+            if len(chunk) < self.bufferSize:
+                break
+        return data.decode(self.encoding)
+
+    def __handleRead(self, connection, request):
+        request = request.split("\r\n")
+        keyString = request[0].split(" ")
+        key = keyString[1]
+        threading.Thread(target=(self.__read), args=(connection, key)).start()
+        pass
+
+    def __handleWrite(self, connection, request):
+        threading.Thread(target=(self.__write), args=(connection, request)).start()
+        pass
+
+    def handleRequest(self, connection, request):
+        pass
 
     def run(self):
         try:
@@ -119,18 +147,12 @@ class Controlet(Process):
             while True:
                 try:
                     connection, address = server.accept()
-                    # print('connection accepted at', self.host, self.port)
-                    request = connection.recv(self.bufferSize)
-                    request = request.decode(self.encoding)
+                    dataBytes = self.__recieveData(connection)
 
-                    if 'get' in request:
-                        threading.Thread(target=(self.__read), args=(connection, self.__fetchKey(request))).start()
-                    elif 'set' in request:
-                        threading.Thread(target=(self.__write), args=(connection, request)).start()
-                    elif 'broadcast' in request:
-                        pass
-                    elif 'acknowledgement' in request:
-                        pass
+                    if dataBytes[:3] == 'get':
+                        self.__handleRead(connection, dataBytes)
+                    elif dataBytes[:3] == 'set':
+                        self.__handleWrite(connection, dataBytes)
                     else:
                         connection.send(b"Invalid request\r\n")
                 except Exception as e:
