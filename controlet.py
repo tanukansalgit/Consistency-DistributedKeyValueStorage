@@ -2,10 +2,13 @@ from multiprocessing import Process
 import socket
 import threading
 import hashlib
+import heapq
+import random
 
 class Controlet(Process):
     def __init__(self, id, consistency, host, port, controletsInfo, dataletsInfo, nControlets):
         super(Controlet, self).__init__()
+        self.nReplicas = 10
         self.id = id
         self.consistency = consistency
         self.host = host
@@ -17,6 +20,15 @@ class Controlet(Process):
         self.encoding = 'utf8'
         self.bufferSize = 1024
         self.counter = 0
+
+        self.queue = []
+        self.tobAcksRecieved = {}
+        self.readyMessagesRecieved = set()
+        self.broadcastedRequestsSent = set()
+        self.acksSent = set()
+
+        self.requestType = { 'get' : 'GET' , 'set' : 'SET', 'ack' : 'ACKNOWLEDGE', 'ready' : 'READY'}
+
         pass
 
     def __sendRequestsToDatalet(self, id , request):
@@ -48,11 +60,17 @@ class Controlet(Process):
 
     def __read(self, connection, key):
         try:
-            if self.consistency == 'Eventual':
+            if self.consistency == 'Eventual' or self.consistency == 'Sequential':
                 response = self.__sendRequestsToDatalet(self.id , self.__getRequestForDatalet(key))
                 response = response.decode(self.encoding).split(" - ")
                 for res in response:
                     connection.send(res.encode(self.encoding))
+            elif self.consistency == 'Linearizable':
+                uniqueNumber = self.__getUniqueNumnber()
+                self.tobAcksRecieved = { uniqueNumber : (0, set())}
+                self.__putRequestsInQueue(self.counter, self.id, self.requestType['get'], connection, uniqueNumber, key, 0)
+                pass
+
         except Exception as e:
             print(f"[Controlet Exception] at Node {self.id} for Read : {e}")
 
@@ -82,8 +100,107 @@ class Controlet(Process):
                     response = self.__sendRequestsToControlet( mappedId, message )
                     connection.send(response)
 
+            def tob(key, value):
+                self.counter = self.counter + 1
+                uniqueNumber = self.__getUniqueNumnber()
+                self.tobMapping[uniqueNumber] = 0
+                self.__putRequestsInQueue(self.counter, self.id, self.requestType['set'], connection, uniqueNumber, key, value)
+
             if self.consistency == 'Eventual':
                 eventual(key, value)
+
+            if self.consistency == 'Linearizable' or self.consistency == 'Sequential':
+                tob(key, value)
+
+        except Exception as e:
+            print(f"[Controlet Exception] at Node {self.id} for Write : {e}")
+
+    def __tobReadWrite(self, message):
+        try:
+            counter, id, requestType, connection, uniqueId, key, value =  message[1], message[2], message[3], message[4], message[5], message[6], message[7]
+            self.__putRequestsInQueue(counter, id, requestType, connection, uniqueId, key, value)
+            pass
+        except Exception as e:
+            print(f"[Controlet Exception] at Node {self.id} for handle-tob-read-write : {e}")
+
+    def __tobReady(self, message):
+        try:
+            uniqueId = message[5]
+            self.readyMessagesRecieved.add(uniqueId)
+        except Exception as e:
+            print(f"[Controlet Exception] at Node {self.id} for handle-tob-ready : {e}")
+
+    def __tobAcknowledgement(self, message):
+        id, uniqueId = message[1], message[5]
+        previousAcks = self.tobAcksRecieved[uniqueId]
+        if id not in previousAcks:
+            self.tobAcksRecieved[uniqueId][0] = self.tobAcksRecieved[uniqueId][0] + 1
+            self.tobAcksRecieved[uniqueId][1].add(previousAcks)
+
+    def __getLocalAcknowledgementRequest(self, id, uniqueId):
+        return self.__encode(f"local 0 {id} {self.requestType['ack']} 0 {uniqueId}")
+
+    def __getLocalReadyRequest(self, id, uniqueId):
+        return self.__encode(f"local 0 {id} {self.requestType['ready']} 0 {uniqueId}")
+
+    def __getLocalReadWriteRequest(self, counter, id, requestType, connection, uniqueId, key, value):
+        return self.__encode(f"local {counter} {id} {requestType} {connection} {uniqueId} {key} {value}")
+
+    def __performTobReadOperation(self, key, connection=None):
+        request = self.__getRequestForDatalet(key)
+        response = self.__sendRequestsToDatalet(self.id, request)
+        if connection is not None:
+            response = response.decode(self.encoding).split(" - ")
+            for res in response:
+                connection.send(res.encode(self.encoding))
+
+    def __performTobWriteOperation(self, key, value, flag, length, connection):
+        dataletRequest = self.__setRequestForDatalet(key, value, flag, length, self.counter)
+        response = self.__sendRequestsToDatalet(self.id , dataletRequest )
+        if connection is not None:
+            connection.send(response)
+
+    def __totalOrderBroadcast(self):
+        try:
+            counter, id, requestType, connection, uniqueNumber, key, value = self.queue[0]
+
+            if requestType == self.requestType['get']:
+                if id == self.id:
+                    # If acks from all other controlets recieved
+                    if self.tobAcksRecieved[uniqueNumber][0] == self.nReplicas - 1:
+                        #send ready message to all the controlets
+                        controletRequest = self.__getLocalReadyRequest(id, uniqueNumber)
+                        for index in self.controletsInfo:
+                            if index != self.id:
+                                threading.Thread(target=(self.__sendRequestsToControlet), args=(index, controletRequest)).start()
+
+                        #Perform operation, and the queue is locked
+                        if requestType == self.requestType['get']:
+                            self.__performTobReadOperation(key, connection)
+                        elif requestType == self.requestType['set']:
+                            self.__performTobWriteOperation(key, value, 0, 0, connection)
+
+                        self.queue.pop()
+
+                    #if havent set broadcast message yet, send broadcast message to all other controlets and add to boradcastRequestsSent
+                    elif uniqueNumber not in self.broadcastedRequestsSent:
+                        controletRequest = self.__getLocalReadWriteRequest(counter, id, requestType, connection, uniqueNumber, key, value)
+                        for index in self.controletsInfo:
+                            if index != self.id:
+                                threading.Thread(target=(self.__sendRequestsToControlet), args=(index, controletRequest)).start()
+                        self.broadcastedRequestsSent.add(uniqueNumber)
+                else:
+                    # If ready message is recieved
+                    if uniqueNumber in self.readyMessagesRecieved:
+                        if requestType == self.requestType['set']:
+                            self.__performTobWriteOperation(key, value, 0, 0, None)
+
+                        self.queue.pop()
+                    # Send acknowledgement for the message
+                    elif uniqueNumber not in self.acksSent:
+                        controletRequest = self.__getLocalAcknowledgementRequest(self.id, uniqueNumber )
+                        threading.Thread(target=(self.__sendRequestsToControlet), args=(id, controletRequest)).start()
+                        self.acksSent.add(uniqueNumber)
 
         except Exception as e:
             print(f"[Controlet Exception] at Node {self.id} for Write : {e}")
@@ -97,6 +214,14 @@ class Controlet(Process):
     def __getRequestForDatalet(self, key):
         return self.__encode(f"get {key}")
 
+    def __getUniqueNumnber(self):
+        min = pow(10, 5-1)
+        max = pow(10, 5) - 1
+        return random.randint(min, max)
+
+    def __putRequestsInQueue(self, counter, id, requestType, connection, uniqueNumber, key, value):
+            self.queue((counter, id, requestType, connection, uniqueNumber, key, value ))
+            self.queue.sort(key=lambda x:(x[0], x[1]))
 
     def __setRequestForDatalet(self, key, value, flag, length, counter):
         return self.__encode(f"set {key} {value} {flag} {length} {counter}")
@@ -133,8 +258,15 @@ class Controlet(Process):
         threading.Thread(target=(self.__write), args=(connection, request)).start()
         pass
 
-    def handleRequest(self, connection, request):
-        pass
+    def __handleTob(self, connection, request):
+        message = request.split(" ")
+        requestType = message[3]
+        if requestType == self.requestType['set'] or requestType == self.requestType['get']:
+            threading.Thread(target=(self.__tobReadWrite), args=(connection, message)).start()
+        elif requestType == self.requestType['ready']:
+            threading.Thread(target=(self.__tobReady), args=(connection, message)).start()
+        elif requestType == self.requestType['ack']:
+            threading.Thread(target=(self.__tobAcknowledgement), args=(connection, message)).start()
 
     def run(self):
         try:
@@ -153,6 +285,8 @@ class Controlet(Process):
                         self.__handleRead(connection, dataBytes)
                     elif dataBytes[:3] == 'set':
                         self.__handleWrite(connection, dataBytes)
+                    elif dataBytes[:5]== 'local':
+                        self.__handleTob(connection, dataBytes)
                     else:
                         connection.send(b"Invalid request\r\n")
                 except Exception as e:
