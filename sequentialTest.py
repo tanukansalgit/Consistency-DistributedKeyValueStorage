@@ -1,5 +1,4 @@
 from initialiser import Initialiser
-import socket
 import time
 import threading
 from pymemcache.client.base import Client
@@ -25,7 +24,7 @@ def sendGetRequest(host, port, key, id):
 if __name__ == "__main__":
     BUFFER_SIZE = 1024
 
-    library = Initialiser('Sequential')
+    library = Initialiser('sequential')
     servers = library.getReplicasInfo()['controlets']
     serverDetails = servers[1]
 

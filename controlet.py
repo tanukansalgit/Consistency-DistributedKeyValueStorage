@@ -109,13 +109,13 @@ class Controlet(Process):
 
     def __read(self, connection, key):
         try:
-            if self.consistency == 'Eventual' or self.consistency == 'Sequential':
+            if self.consistency == 'eventual' or self.consistency == 'sequential':
                 response = self.__sendRequestsToDatalet(self.id , self.__getRequestForDatalet(key))
                 response = response.decode(self.encoding).split(" - ")
                 for res in response:
                     connection.send(res.encode(self.encoding))
                 connection.close()
-            elif self.consistency == 'Linearizable':
+            elif self.consistency == 'linearizable':
                 self.counter = self.counter + 1
                 uniqueNumber = self.__getUniqueNumnber()
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
@@ -160,7 +160,7 @@ class Controlet(Process):
             if self.consistency == 'Eventual':
                 eventual(key, value)
 
-            if self.consistency == 'Sequential' or self.consistency == 'Linearizable':
+            if self.consistency == 'sequential' or self.consistency == 'linearizable':
                 tob(key, value)
 
         except Exception as e:
@@ -277,7 +277,7 @@ class Controlet(Process):
         try:
             print(f'[Controlet Info] at Node {self.id} : running at port {self.port}')
 
-            if( self.consistency == 'Sequential' or self.consistency == 'Linearizable'):
+            if( self.consistency == 'sequential' or self.consistency == 'linearizable'):
                 threading.Thread(target=(self.__totalOrderBroadcast), args=()).start()
                 file= open(self.logFile,"w+")
                 file.close()
