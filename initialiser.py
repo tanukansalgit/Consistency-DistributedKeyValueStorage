@@ -3,7 +3,8 @@ from controlet import Controlet
 from datalet import Datalet
 
 class Initialiser():
-    def __init__(self):
+    def __init__(self, consistency):
+        self.consistency = consistency
         self.nReplicas = 10
         self.datalets = {}
         self.controlets = {}
@@ -33,7 +34,7 @@ class Initialiser():
     def __runServers(self):
         for index in self.controlets:
             host, port = self.controlets[index]['host'] , self.controlets[index]['port']
-            Controlet(index, 'Eventual',host, port, self.controlets, self.datalets, self.nReplicas).start()
+            Controlet(index, self.consistency ,host, port, self.controlets, self.datalets, self.nReplicas).start()
 
         for index in self.datalets:
             host, port = self.datalets[index]['host'] , self.datalets[index]['port']

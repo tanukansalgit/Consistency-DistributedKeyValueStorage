@@ -27,6 +27,7 @@ class Controlet(Process):
         self.connectionMapping = {}
 
         self.requestType = { 'get' : 'GET' , 'set' : 'SET', 'ack' : 'ACKNOWLEDGE', 'ready' : 'READY'}
+        self.logFile = f"{self.consistency}-log-{self.id}.txt"
 
         pass
 
@@ -58,6 +59,13 @@ class Controlet(Process):
     def __putRequestsInQueue(self, counter, id, requestType, uniqueNumber, key, value, flag=0, length=0):
         self.queue.append((counter, id, requestType, uniqueNumber, key, value, flag, length ))
         self.queue.sort(key=lambda x:(x[0], x[1]))
+         #if havent set broadcast message yet, send broadcast message to all other controlets and add to boradcastRequestsSent
+        if id == self.id:
+            controletRequest = self.__getLocalReadWriteRequest(counter, id, requestType, uniqueNumber, key, value, flag, length)
+            for index in self.controletsInfo:
+                if index != self.id:
+                    threading.Thread(target=(self.__sendRequestsToControlet), args=(index, controletRequest,)).start()
+            self.broadcastedRequestsSent.add(uniqueNumber)
 
     def __encode(self, request):
         return request.encode(self.encoding)
@@ -199,6 +207,11 @@ class Controlet(Process):
             connection = self.connectionMapping[uniqueId]
             connection.send(response)
 
+    def __writeToLogFile(self, operation, key, value=None):
+        file = open(self.logFile, 'a')
+        file.write(f"{operation} {key} {value} \n")
+        file.close()
+
     def __totalOrderBroadcast(self):
         try:
             while(1):
@@ -219,22 +232,17 @@ class Controlet(Process):
                             elif requestType == self.requestType['set']:
                                 self.__performTobWriteOperation(key, value, flag, length, uniqueNumber)
 
-                            self.queue.pop()
-
-                        #if havent set broadcast message yet, send broadcast message to all other controlets and add to boradcastRequestsSent
-                        elif uniqueNumber not in self.broadcastedRequestsSent:
-                            controletRequest = self.__getLocalReadWriteRequest(counter, id, requestType, uniqueNumber, key, value, flag, length)
-                            for index in self.controletsInfo:
-                                if index != self.id:
-                                    threading.Thread(target=(self.__sendRequestsToControlet), args=(index, controletRequest)).start()
-                            self.broadcastedRequestsSent.add(uniqueNumber)
+                            poppedElement = self.queue.pop(0)
+                            self.__writeToLogFile(poppedElement[2], poppedElement[4], poppedElement[5])
                     else:
                         # If ready message is recieved
                         if uniqueNumber in self.readyMessagesRecieved:
+                            #Perform operation, and the queue is locked
                             if requestType == self.requestType['set']:
                                 self.__performTobWriteOperation(key, value, flag, length, None)
 
-                            self.queue.pop()
+                            poppedElement = self.queue.pop(0)
+                            self.__writeToLogFile(poppedElement[2], poppedElement[4], poppedElement[5])
                         # Send acknowledgement for the message
                         elif uniqueNumber not in self.acksSent:
                             controletRequest = self.__getLocalAcknowledgementRequest(self.id, uniqueNumber )
@@ -271,6 +279,8 @@ class Controlet(Process):
 
             if( self.consistency == 'Sequential' or self.consistency == 'Linearizable'):
                 threading.Thread(target=(self.__totalOrderBroadcast), args=()).start()
+                file= open(self.logFile,"w+")
+                file.close()
 
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server.bind((self.host, self.port))
