@@ -3,11 +3,12 @@ import socket
 import threading
 
 class Datalet(Process):
-    def __init__(self, id, host, port):
+    def __init__(self, id, host, port, consistency):
         super(Datalet, self).__init__()
         self.id = id
         self.host = host
         self.port = port
+        self.consistency = consistency
         self.kvStore = {}
 
         self.bufferSize = 1024
@@ -15,7 +16,7 @@ class Datalet(Process):
         self.endString = "\r\n"
         self.responseMessages = {
             "stored" : "STORED",
-            "notStored" : "NOT-STORED",
+            "notStored" : "NOT_STORED",
             "end" : "END"
         }
 
@@ -34,12 +35,14 @@ class Datalet(Process):
 
     def __write(self, connection, key, value, counter):
         try:
-            if key not in self.kvStore or (self.kvStore[key][0] < counter):
+            if self.consistency == 'eventual' and key in self.kvStore and (self.kvStore[key][0] >= counter):
+                response = self.responseMessages['notStored'] + self.endString
+            else:
                 threadLockHandle.acquire()
                 self.kvStore[key] = (counter, value)
                 threadLockHandle.release()
+                response = self.responseMessages['stored'] + self.endString
 
-            response = self.responseMessages['stored'] + self.endString
             connection.send(response.encode())
         except Exception as e:
             print(f"[Datalet Exception] at Node {self.id} for Read : {e}")

@@ -1,33 +1,17 @@
 from initialiser import Initialiser
-import socket
 import time
 import threading
+import random
 from pymemcache.client.base import Client
 
 
 def sendSetRequest(host, port, key, value, id):
-    BUFFER_SIZE = 1024
     client = Client(host + ":" + str(port), default_noreply=False)
     result = client.set(key, value)
-    # server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # server.connect((host, port))
-
-    # server.send(f"set {key} {value}".encode('utf8'))
-
-    # result = server.recv(BUFFER_SIZE)
     print('write result at client ', id ,': ', result)
     pass
 
 def sendGetRequest(host, port, key, id):
-    # BUFFER_SIZE = 1024
-    # server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # server.connect((host, port))
-
-    # server.send(f"get {key}".encode('utf8'))
-
-    # result = server.recv(BUFFER_SIZE)
-
-    # server.close()
     client = Client(host + ":" + str(port))
     result = client.get(key)
     print('get result at client ', id ,': ', result)
@@ -35,12 +19,10 @@ def sendGetRequest(host, port, key, id):
 
 if __name__ == "__main__":
     BUFFER_SIZE = 1024
-
-    library = Initialiser()
+    numberOfReplicas = 10
+    library = Initialiser('eventual', numberOfReplicas)
     servers = library.getReplicasInfo()['controlets']
     serverDetails = servers[1]
-
-    time.sleep(2)
 
     threads = []
 
@@ -52,6 +34,8 @@ if __name__ == "__main__":
     threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 9, 4)))
     threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 8, 3)))
     threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 7, 4)))
+
+    random.shuffle(threads)
 
     for t in threads:
         t.start()

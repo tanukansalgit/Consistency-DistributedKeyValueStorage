@@ -1,11 +1,12 @@
 import socket
 from controlet import Controlet
 from datalet import Datalet
+import time
 
 class Initialiser():
-    def __init__(self, consistency):
+    def __init__(self, consistency, numberOfReplicas):
         self.consistency = consistency
-        self.nReplicas = 10
+        self.nReplicas = numberOfReplicas
         self.datalets = {}
         self.controlets = {}
 
@@ -38,4 +39,6 @@ class Initialiser():
 
         for index in self.datalets:
             host, port = self.datalets[index]['host'] , self.datalets[index]['port']
-            Datalet(index, host, port).start()
+            Datalet(index, host, port, self.consistency).start()
+
+        time.sleep(5)

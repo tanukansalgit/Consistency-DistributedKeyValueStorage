@@ -23,12 +23,11 @@ def sendGetRequest(host, port, key, id):
 
 if __name__ == "__main__":
     BUFFER_SIZE = 1024
+    numberOfReplicas = 10
 
-    library = Initialiser('sequential')
+    library = Initialiser('sequential', numberOfReplicas)
     servers = library.getReplicasInfo()['controlets']
     serverDetails = servers[1]
-
-    time.sleep(2)
 
     threads = []
 

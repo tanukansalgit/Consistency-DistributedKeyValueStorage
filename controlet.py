@@ -157,7 +157,7 @@ class Controlet(Process):
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
                 self.__putRequestsInQueue(self.counter, self.id, self.requestType['set'], uniqueNumber, key, value, flag, length)
                 self.connectionMapping[uniqueNumber] = connection
-            if self.consistency == 'Eventual':
+            if self.consistency == 'eventual':
                 eventual(key, value)
 
             if self.consistency == 'sequential' or self.consistency == 'linearizable':
