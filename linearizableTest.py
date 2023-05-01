@@ -1,5 +1,4 @@
 from initialiser import Initialiser
-import socket
 import time
 import threading
 from pymemcache.client.base import Client
