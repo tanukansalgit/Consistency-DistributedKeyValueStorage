@@ -3,6 +3,7 @@ import socket
 import threading
 import hashlib
 import random
+import time
 
 class Controlet(Process):
     def __init__(self, id, consistency, host, port, controletsInfo, dataletsInfo, nControlets):
@@ -139,13 +140,20 @@ class Controlet(Process):
                 # If current server is the mapped server, send requests to all the datalets to update their local-kvStore
                 if mappedId == self.id :
                     self.counter = self.counter + 1
+
                     dataletRequest = self.__setRequestForDatalet(key, value, flag, length, self.counter)
-                    for index in self.dataletsInfo:
-                        if index != self.id:
-                            threading.Thread(target=(self.__sendRequestsToDatalet), args=(index, dataletRequest)).start()
+                    
                     #Send its local-datalet update immediately, and send the response
                     response = self.__sendRequestsToDatalet(self.id , dataletRequest )
                     connection.send(response)
+
+                    #time to sleep, to show stale requests
+                    time.sleep(5)
+
+                    #Sending set requests to all other datalets
+                    for index in self.dataletsInfo:
+                        if index != self.id:
+                            threading.Thread(target=(self.__sendRequestsToDatalet), args=(index, dataletRequest)).start()
                 #Else, Forward the request to the mapped server for the object
                 else:
                     response = self.__sendRequestsToControlet( mappedId, message )

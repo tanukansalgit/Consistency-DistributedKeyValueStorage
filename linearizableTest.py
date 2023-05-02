@@ -30,16 +30,16 @@ if __name__ == "__main__":
     serverDetails = servers[1]
 
     threads = []
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'alpha', 2)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'abc', 3)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'alpha', 4)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
+    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
 
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[1]['host'], servers[1]['port'], 'alpha', 2, 2)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'beta', 3, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 4, 4)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 5, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'alpha', 9, 4)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 8, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 7, 4)))
-
-    random.shuffle(threads)
 
     for t in threads:
         t.start()

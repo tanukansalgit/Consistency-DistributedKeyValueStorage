@@ -2,6 +2,7 @@ from initialiser import Initialiser
 import time
 import threading
 import random
+import string
 from pymemcache.client.base import Client
 
 
@@ -17,55 +18,90 @@ def sendGetRequest(host, port, key, id):
     print('get result at client ', id ,': ', result)
     pass
 
+def generateRandomString():
+    length = 7
+    letters = string.ascii_lowercase
+    result = ''.join(random.choice(letters) for i in range(length))
+    return result
+
 if __name__ == "__main__":
-    BUFFER_SIZE = 1024
     numberOfReplicas = 10
-    library = Initialiser('eventual', numberOfReplicas)
+    consistency = 'eventual'
+
+    library = Initialiser(consistency, numberOfReplicas)
     servers = library.getReplicasInfo()['controlets']
-    serverDetails = servers[1]
 
+    # ================================================ TEST1 START(SPREADING SET ACROSS ALL REPLICAS) ======================================================================
+
+    # Set key, value to one replica
+    print("============= TEST1 : Single Write Operation===============")
+    index = random.randint(0,numberOfReplicas-1)
+    key = generateRandomString()
+    value = generateRandomString()
     threads = []
-
-
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 2, 2)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 3, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 4, 4)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 5, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 9, 4)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 8, 3)))
-    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 7, 4)))
-
-    random.shuffle(threads)
+    threads.append( threading.Thread(target=(sendSetRequest), args=(servers[index]['host'], servers[index]['port'], key, value, index)))
 
     for t in threads:
         t.start()
-
     for t in threads:
         t.join()
 
-    time.sleep(5)
+    # Read same key from all replica, which shows eventual consistency
+    time.sleep(7)
 
+    print("=============== TEST1: Reading same Operation from all the replicas ===============")
     threads = []
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'tanu', 2)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'tanu', 3)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'tanu', 4)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
-
+    for index in range(numberOfReplicas):
+        threads.append( threading.Thread(target=(sendGetRequest), args=(servers[index]['host'], servers[index]['port'], key, index)))
 
     for t in threads:
         t.start()
-
     for t in threads:
         t.join()
 
+    # ================================================ TEST1 END ======================================================================
 
 
+    time.sleep(2)
 
+    # ================================================ TEST2 START (STALE REQUESTS)======================================================================
+    print("============= TEST2 : SET REQUEST for same key in multiple Replicas===============")
+
+    threads = []
+    for i in range(10):
+        index = random.randint(0, numberOfReplicas-1)
+        value = generateRandomString()
+        threads.append( threading.Thread(target=(sendSetRequest), args=(servers[index]['host'], servers[index]['port'], key, value, index)))
+
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    print("============= TEST2 : GET REQUEST for same key on all Replicas immediately===============")
+
+    threads = []
+    for index in range(numberOfReplicas):
+        threads.append( threading.Thread(target=(sendGetRequest), args=(servers[index]['host'], servers[index]['port'], key, index)))
+
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    time.sleep(7)
+    print("============= TEST2 : GET REQUEST for same key on all Replicas after some time===============")
+
+    threads = []
+    for index in range(numberOfReplicas):
+        threads.append( threading.Thread(target=(sendGetRequest), args=(servers[index]['host'], servers[index]['port'], key, index)))
+
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    # ================================================ TEST2 END ======================================================================
 
 
 

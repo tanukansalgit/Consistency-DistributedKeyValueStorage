@@ -28,7 +28,7 @@ class Initialiser():
         return {'controlets' : self.controlets, 'datalets': self.datalets}
 
     def __fetchServerDetails(self):
-        for i in range(1, self.nReplicas + 1):
+        for i in range(0, self.nReplicas):
            self.datalets[i] = { 'host': self.host , 'port' : self.__getRandomPortNumber() }
            self.controlets[i] = { 'host': self.host , 'port' : self.__getRandomPortNumber() }
 
