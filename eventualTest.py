@@ -25,7 +25,7 @@ def generateRandomString():
     return result
 
 if __name__ == "__main__":
-    numberOfReplicas = 10
+    numberOfReplicas = 3
     consistency = 'eventual'
 
     library = Initialiser(consistency, numberOfReplicas)

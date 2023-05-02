@@ -1,75 +1,78 @@
 from initialiser import Initialiser
 import time
 import threading
-from pymemcache.client.base import Client
 import random
+import string
+from pymemcache.client.base import Client
 
 
 def sendSetRequest(host, port, key, value, id):
-    BUFFER_SIZE = 1024
     client = Client(host + ":" + str(port), default_noreply=False)
     result = client.set(key, value)
-    print('write result at client ', id ,': ', result)
+    print('write result at client ', id , ' for key ', key, ' and value ', value , ' : ' , result)
     pass
 
 def sendGetRequest(host, port, key, id):
-    try:
-        client = Client(host + ":" + str(port))
-        result = client.get(key)
-        print('get result at client ', id ,': ', result)
-    except Exception as e:
-        print(f"Esception in trest with id {id} = {e} ")
+    client = Client(host + ":" + str(port))
+    result = client.get(key)
+    print('get result at client ', id ,' for key ', key, ' : ', result)
     pass
 
+def generateRandomString():
+    length = 7
+    letters = string.ascii_lowercase
+    result = ''.join(random.choice(letters) for i in range(length))
+    return result
+
 if __name__ == "__main__":
-    BUFFER_SIZE = 1024
-    numberOfReplicas = 10
+    numberOfReplicas = 3
+    consistency = 'linearizable'
 
-    library = Initialiser('linearizable', numberOfReplicas)
+    library = Initialiser(consistency, numberOfReplicas)
     servers = library.getReplicasInfo()['controlets']
-    serverDetails = servers[1]
 
+    # ================================================ TEST1 START ======================================================================
+
+    print("============= TEST 1 : MULTIPLE WRITE OPERATIONS ON DIFFERENT REPLICAS===============")
+
+    availableKeys = []
     threads = []
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'alpha', 2)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'abc', 3)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'alpha', 4)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
 
+    for i in range(5):
+        index = random.randint(0,numberOfReplicas-1)
+        key = generateRandomString()
+        value = generateRandomString()
+
+        availableKeys.append(key)
+        threads.append( threading.Thread(target=(sendSetRequest), args=(servers[index]['host'], servers[index]['port'], key, value, index)))
 
     for t in threads:
         t.start()
-
     for t in threads:
         t.join()
 
-    time.sleep(5)
+    # ================================================ TEST1 END ======================================================================
+
+
+    # ================================================ TEST2 START======================================================================
+
+    print("=============== TEST 2: MULTIPLE READ OPERATIONS ON DIFFERENT REPLICAS ===============")
 
     threads = []
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[1]['host'], servers[1]['port'], 'alpha', 2)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[2]['host'], servers[2]['port'], 'abc', 3)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[3]['host'], servers[3]['port'], 'alpha', 4)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[4]['host'], servers[4]['port'], 'tanu', 5)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[5]['host'], servers[5]['port'], 'tanu', 6)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[6]['host'], servers[6]['port'], 'tanu', 7)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[7]['host'], servers[7]['port'], 'tanu', 8)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[8]['host'], servers[8]['port'], 'tanu', 9)))
-    threads.append( threading.Thread(target=(sendGetRequest), args=(servers[9]['host'], servers[9]['port'], 'tanu', 10)))
-
+    for i in range(5):
+        key = random.choice(availableKeys)
+        index = random.randint(0,numberOfReplicas-1)
+        threads.append( threading.Thread(target=(sendGetRequest), args=(servers[index]['host'], servers[index]['port'], key, index)))
 
     for t in threads:
         t.start()
-
     for t in threads:
         t.join()
 
 
+    time.sleep(2)
 
-
+    # ================================================ TEST2 END ======================================================================
 
 
 
