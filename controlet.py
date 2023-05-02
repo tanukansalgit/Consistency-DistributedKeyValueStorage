@@ -5,6 +5,10 @@ import hashlib
 import random
 import time
 
+COUNTER_LOCK = threading.Lock()
+QUEUE_LOCK = threading.Lock()
+LOG_FILE_LOCK = threading.Lock()
+
 class Controlet(Process):
     def __init__(self, id, consistency, host, port, controletsInfo, dataletsInfo, nControlets):
         super(Controlet, self).__init__()
@@ -58,8 +62,10 @@ class Controlet(Process):
         return self.__encode(f"set {key} {value} {flag} {length} {counter}")
 
     def __putRequestsInQueue(self, counter, id, requestType, uniqueNumber, key, value, flag=0, length=0):
+        QUEUE_LOCK.acquire()
         self.queue.append((counter, id, requestType, uniqueNumber, key, value, flag, length ))
         self.queue.sort(key=lambda x:(x[0], x[1]))
+        QUEUE_LOCK.release()
          #if havent set broadcast message yet, send broadcast message to all other controlets and add to boradcastRequestsSent
         if id == self.id:
             controletRequest = self.__getLocalReadWriteRequest(counter, id, requestType, uniqueNumber, key, value, flag, length)
@@ -102,6 +108,7 @@ class Controlet(Process):
             controlet.send(("".join(request)).encode(self.encoding))
 
             response = controlet.recv(self.bufferSize)
+
             controlet.close()
             return response
         except Exception as e:
@@ -117,7 +124,7 @@ class Controlet(Process):
                     connection.send(res.encode(self.encoding))
                 connection.close()
             elif self.consistency == 'linearizable':
-                self.counter = self.counter + 1
+                self.__increment_counter()
                 uniqueNumber = self.__getUniqueNumnber()
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
                 self.__putRequestsInQueue(self.counter, self.id, self.requestType['get'], uniqueNumber, key, 0, 0, 0)
@@ -125,6 +132,14 @@ class Controlet(Process):
 
         except Exception as e:
             print(f"[Controlet Exception] at Node {self.id} for Read : {e}")
+
+
+    def __increment_counter(self):
+        COUNTER_LOCK.acquire()
+
+        self.counter += 1
+
+        COUNTER_LOCK.release()
 
     def __write(self, connection, message):
         try:
@@ -139,10 +154,9 @@ class Controlet(Process):
                 mappedId = self.__getMappedServer(key)
                 # If current server is the mapped server, send requests to all the datalets to update their local-kvStore
                 if mappedId == self.id :
-                    self.counter = self.counter + 1
-
+                    self.__increment_counter()
                     dataletRequest = self.__setRequestForDatalet(key, value, flag, length, self.counter)
-                    
+
                     #Send its local-datalet update immediately, and send the response
                     response = self.__sendRequestsToDatalet(self.id , dataletRequest )
                     connection.send(response)
@@ -160,7 +174,7 @@ class Controlet(Process):
                     connection.send(response)
 
             def tob(key, value):
-                self.counter = self.counter + 1
+                self.__increment_counter()
                 uniqueNumber = self.__getUniqueNumnber()
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
                 self.__putRequestsInQueue(self.counter, self.id, self.requestType['set'], uniqueNumber, key, value, flag, length)
@@ -207,6 +221,7 @@ class Controlet(Process):
             response = response.decode(self.encoding).split(" - ")
             for res in response:
                 connection.send(res.encode(self.encoding))
+            connection.close()
 
     def __performTobWriteOperation(self, key, value, flag, length, uniqueId=None):
         dataletRequest = self.__setRequestForDatalet(key, value, flag, length, self.counter)
@@ -214,16 +229,22 @@ class Controlet(Process):
         if uniqueId is not None:
             connection = self.connectionMapping[uniqueId]
             connection.send(response)
+            connection.close()
 
     def __writeToLogFile(self, operation, key, value=None):
+        LOG_FILE_LOCK.acquire()
         file = open(self.logFile, 'a')
         file.write(f"{operation} {key} {value} \n")
         file.close()
+        LOG_FILE_LOCK.release()
 
     def __totalOrderBroadcast(self):
         try:
             while(1):
                 if self.queue:
+                    QUEUE_LOCK.acquire()
+
+                    self.queue.sort(key=lambda x:(x[0], x[1]))
                     counter, id, requestType, uniqueNumber, key, value, flag, length = self.queue[0]
                     if id == self.id:
                         # If acks from all other controlets recieved
@@ -253,9 +274,11 @@ class Controlet(Process):
                             self.__writeToLogFile(poppedElement[2], poppedElement[4], poppedElement[5])
                         # Send acknowledgement for the message
                         elif uniqueNumber not in self.acksSent:
-                            controletRequest = self.__getLocalAcknowledgementRequest(self.id, uniqueNumber )
-                            threading.Thread(target=(self.__sendRequestsToControlet), args=(id, controletRequest)).start()
+                            controletRequest = self.__getLocalAcknowledgementRequest(self.id, uniqueNumber)
                             self.acksSent.add(uniqueNumber)
+                            threading.Thread(target=(self.__sendRequestsToControlet), args=(id, controletRequest)).start()
+
+                    QUEUE_LOCK.release()
 
         except Exception as e:
             print(f"[Controlet Exception] at Node {self.id} for Write : {e}")
@@ -269,7 +292,6 @@ class Controlet(Process):
 
     def __handleWrite(self, connection, request):
         threading.Thread(target=(self.__write), args=(connection, request)).start()
-        pass
 
     def __handleTob(self, request):
         message = request.split(" ")
