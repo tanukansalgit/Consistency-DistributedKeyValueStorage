@@ -38,7 +38,7 @@ SET(key, value):
 
 	If not, it forwards the request to the assigned replica(controlet), and when it receives the response, it sends the response from the client
 
-TESTING:
+TESTING:![eventual](https://user-images.githubusercontent.com/95732659/235814032-67f4b108-5414-4bdf-9b82-f1ff5888a5fa.png)
 
 Test1 shows:
 It performs a single write operation SET(key, value ) on one replica.
@@ -46,6 +46,8 @@ Then, it waits for some time.
 Then, it performs GET(key) on all the replicas, and then, finds the same key and value on the same replicas.
 
 It shows that the asynchronous calls to all the datalets is working, and every replica is eventually synchronised.
+
+<img width="610" alt="eventual-1" src="https://user-images.githubusercontent.com/95732659/235814048-b70b3f03-ad34-48cb-91a0-c4a223537c29.png">
 
 
 
@@ -58,6 +60,7 @@ It then, again reads the same key GET(key), from all the replicas, which now sho
 Hence, it shows that eventually all replicas are synchronized.
 We get to see stale Reads, when we are doing Read immediately, but eventually they are becoming the same across all replicas.
 
+<img width="682" alt="eventual-2" src="https://user-images.githubusercontent.com/95732659/235814069-3e74e052-87ef-42a3-acad-d8b0c60a77cd.png">
 
 
 
@@ -96,8 +99,7 @@ In the diagram below, we are showing steps for
 - GET(key) - Local Read
 - SET(key, value) - Total Order Broadcast
 
-
-
+![sequential](https://user-images.githubusercontent.com/95732659/235814110-f0a6da85-8cef-4e3c-afff-156dffd5dbf6.png)
 
 
 TESTING:
@@ -108,11 +110,10 @@ Where it shows the order of all the set requests the same, which is the purpose 
 Hence, it proves the algorithm.
 
 
+<img width="780" alt="sequential-1" src="https://user-images.githubusercontent.com/95732659/235814130-c56626a5-d3ae-4dcb-bd02-bfd4593b74aa.png">
 
-
-
-
-
+<img width="376" alt="sequential-2" src="https://user-images.githubusercontent.com/95732659/235814136-49121fe0-e648-4f2e-a9bb-8c3871e99295.png">
+<img width="372" alt="sequential-4" src="https://user-images.githubusercontent.com/95732659/235814141-24dbfb38-d23e-4eae-a517-626e1d0ad2bf.png">
 
 
 ## LINEARIZABLE CONSISTENCY
@@ -145,10 +146,7 @@ In the diagram below, we are showing steps for
 - GET(key) - Total Order Broadcast
 - SET(key, value) - Total Order Broadcast
 
-
-
-
-
+![linearizable](https://user-images.githubusercontent.com/95732659/235814161-d5ea3163-0530-4b5f-aac8-6ea50c0638c9.png)
 
 
 TESTING:
@@ -156,14 +154,13 @@ TESTING:
 - Sending multiple GET(key) requests to the multiple replicas.
 
 
+<img width="437" alt="liner-1" src="https://user-images.githubusercontent.com/95732659/235814176-cd08cf30-fd55-43e5-b265-05211556ee50.png"><img width="369" alt="linear-2" src="https://user-images.githubusercontent.com/95732659/235814184-6483f8b0-58dc-4307-a9d1-705ab5b8c8d5.png">
+
+<img width="461" alt="linear-3" src="https://user-images.githubusercontent.com/95732659/235814187-1849d4a8-623c-4263-978c-68b871724b7b.png">
 
 It is then Observing the logs of different nodes,
 Where it shows the order of all the set requests the same, which is the purpose of TOB on the set operation.
 Hence, it proves the algorithm.
-
-
-
-
 
 ## PERFORMANCE TESTING
 
@@ -172,12 +169,9 @@ Load tested all 3 consistencies:
 - With 100 GET(key) requests
 - Total 100 SET/GET requests
 
+<img width="750" alt="Screen Shot 2023-05-02 at 8 40 36 PM" src="https://user-images.githubusercontent.com/95732659/235814196-9b4dbf40-d931-4b12-a2f7-1f8f1abdfcdd.png">
 
-
-
-
-
-
+![WhatsApp Image 2023-05-02 at 7 40 05 PM](https://user-images.githubusercontent.com/95732659/235814204-2f2b9fec-7589-4a7f-8b3a-8ee7fe11ef55.jpeg)
 
 Outcomes:
 With the increase in the number of replicas, performance slows down i.e. time increases.
