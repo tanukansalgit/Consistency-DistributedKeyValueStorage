@@ -3,6 +3,7 @@ import time
 import threading
 import random
 import string
+import configparser
 from pymemcache.client.base import Client
 
 
@@ -25,8 +26,11 @@ def generateRandomString():
     return result
 
 if __name__ == "__main__":
-    numberOfReplicas = 3
-    consistency = 'sequential'
+    config = configparser.ConfigParser()
+    config.read('.env')
+
+    numberOfReplicas = int(config['SEQUENTIAL']['NUMBER_OF_REPLICAS'])
+    consistency = config['SEQUENTIAL']['CONSISTENCY']
 
     library = Initialiser(consistency, numberOfReplicas)
     servers = library.getReplicasInfo()['controlets']

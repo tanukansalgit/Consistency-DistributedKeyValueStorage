@@ -2,6 +2,8 @@ from multiprocessing import Process
 import socket
 import threading
 
+EVENTUAL_CONSISTENCY = 'eventual'
+
 class Datalet(Process):
     def __init__(self, id, host, port, consistency):
         super(Datalet, self).__init__()
@@ -11,7 +13,7 @@ class Datalet(Process):
         self.consistency = consistency
         self.kvStore = {}
 
-        self.bufferSize = 1024
+        self.bufferSize = 4096
         self.encoding = 'utf8'
         self.endString = "\r\n"
         self.responseMessages = {
@@ -35,7 +37,7 @@ class Datalet(Process):
 
     def __write(self, connection, key, value, counter):
         try:
-            if self.consistency == 'eventual' and key in self.kvStore and (self.kvStore[key][0] >= counter):
+            if self.consistency == EVENTUAL_CONSISTENCY and key in self.kvStore and (self.kvStore[key][0] >= counter):
                 response = self.responseMessages['notStored'] + self.endString
             else:
                 threadLockHandle.acquire()

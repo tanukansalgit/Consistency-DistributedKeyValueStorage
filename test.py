@@ -48,7 +48,7 @@ if __name__ == "__main__":
     PAYLOAD_SIZE = 4096
     numberOfReplicas = 10
 
-    kvs = Initialiser('linearizable', numberOfReplicas)
+    kvs = Initialiser('linear', numberOfReplicas)
 
     server_addresses = kvs.getReplicasInfo()['controlets']
 
@@ -136,5 +136,3 @@ if __name__ == "__main__":
     print(set_avg_response_times)
     print(get_avg_response_times)
     print(set_and_get_avg_response_times)
-
-    exit()

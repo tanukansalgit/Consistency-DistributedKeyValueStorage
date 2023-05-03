@@ -9,6 +9,10 @@ COUNTER_LOCK = threading.Lock()
 QUEUE_LOCK = threading.Lock()
 LOG_FILE_LOCK = threading.Lock()
 
+SEQUENTIAL_CONSISTENCY = 'sequential'
+LINEAR_CONSISTENCY = 'linear'
+EVENTUAL_CONSISTENCY = 'eventual'
+
 class Controlet(Process):
     def __init__(self, id, consistency, host, port, controletsInfo, dataletsInfo, nControlets):
         super(Controlet, self).__init__()
@@ -21,7 +25,7 @@ class Controlet(Process):
         self.dataletsInfo = dataletsInfo
 
         self.encoding = 'utf8'
-        self.bufferSize = 1024
+        self.bufferSize = 4096
         self.counter = 0
 
         self.queue = []
@@ -117,13 +121,13 @@ class Controlet(Process):
 
     def __read(self, connection, key):
         try:
-            if self.consistency == 'eventual' or self.consistency == 'sequential':
+            if self.consistency == EVENTUAL_CONSISTENCY or self.consistency == SEQUENTIAL_CONSISTENCY:
                 response = self.__sendRequestsToDatalet(self.id , self.__getRequestForDatalet(key))
                 response = response.decode(self.encoding).split(" - ")
                 for res in response:
                     connection.send(res.encode(self.encoding))
                 connection.close()
-            elif self.consistency == 'linearizable':
+            elif self.consistency == LINEAR_CONSISTENCY:
                 self.__increment_counter()
                 uniqueNumber = self.__getUniqueNumnber()
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
@@ -179,10 +183,10 @@ class Controlet(Process):
                 self.tobAcksRecieved[uniqueNumber] = [0, set()]
                 self.__putRequestsInQueue(self.counter, self.id, self.requestType['set'], uniqueNumber, key, value, flag, length)
                 self.connectionMapping[uniqueNumber] = connection
-            if self.consistency == 'eventual':
+            if self.consistency == EVENTUAL_CONSISTENCY:
                 eventual(key, value)
 
-            if self.consistency == 'sequential' or self.consistency == 'linearizable':
+            if self.consistency == SEQUENTIAL_CONSISTENCY or self.consistency == LINEAR_CONSISTENCY:
                 tob(key, value)
 
         except Exception as e:
@@ -307,7 +311,7 @@ class Controlet(Process):
         try:
             print(f'[Controlet Info] at Node {self.id} : running at port {self.port}')
 
-            if( self.consistency == 'sequential' or self.consistency == 'linearizable'):
+            if( self.consistency == SEQUENTIAL_CONSISTENCY or self.consistency == LINEAR_CONSISTENCY):
                 threading.Thread(target=(self.__totalOrderBroadcast), args=()).start()
                 file= open(self.logFile,"w+")
                 file.close()
