@@ -19,7 +19,7 @@ RUN
 Eventual consistency is a model of consistency used in distributed systems where data may not be immediately consistent across all nodes.
 It is based on the idea that data updates will eventually propagate and be consistent across all nodes, although this may take some time.
 
-IMPLEMENTATION AND ARCHITECTURE :
+### IMPLEMENTATION AND ARCHITECTURE :
 
 Algorithm: Local Write Protocol With Probabilistic Mapping
 
@@ -38,7 +38,9 @@ SET(key, value):
 
 	If not, it forwards the request to the assigned replica(controlet), and when it receives the response, it sends the response from the client
 
-TESTING:![eventual](https://user-images.githubusercontent.com/95732659/235814032-67f4b108-5414-4bdf-9b82-f1ff5888a5fa.png)
+![eventual](https://user-images.githubusercontent.com/95732659/235814032-67f4b108-5414-4bdf-9b82-f1ff5888a5fa.png)
+
+### TESTING:
 
 Test1 shows:
 It performs a single write operation SET(key, value ) on one replica.
@@ -48,7 +50,6 @@ Then, it performs GET(key) on all the replicas, and then, finds the same key and
 It shows that the asynchronous calls to all the datalets is working, and every replica is eventually synchronised.
 
 <img width="610" alt="eventual-1" src="https://user-images.githubusercontent.com/95732659/235814048-b70b3f03-ad34-48cb-91a0-c4a223537c29.png">
-
 
 
 Test 2 shows Stale Reads:
@@ -63,14 +64,13 @@ We get to see stale Reads, when we are doing Read immediately, but eventually th
 <img width="682" alt="eventual-2" src="https://user-images.githubusercontent.com/95732659/235814069-3e74e052-87ef-42a3-acad-d8b0c60a77cd.png">
 
 
-
 ## SEQUENTIAL CONSISTENCY
 
 Sequential consistency is a model of consistency used in distributed systems where data must be consistent across all nodes at all times.
 It is based on the idea that all operations on shared data must appear to execute in a sequential order that is consistent with the order in which they were initiated.
 In sequential consistency, operations on shared data must be globally ordered, and all nodes must agree on the order of the operations.
 
-IMPLEMENTATION AND ARCHITECTURE
+### IMPLEMENTATION AND ARCHITECTURE
 
 Algorithm: Local Read Protocol , Total Order Broadcast with Lamport Clocks.
 
@@ -102,7 +102,7 @@ In the diagram below, we are showing steps for
 ![sequential](https://user-images.githubusercontent.com/95732659/235814110-f0a6da85-8cef-4e3c-afff-156dffd5dbf6.png)
 
 
-TESTING:
+### TESTING:
 - It is sending multiple SET(key, value ) requests to multiple replicas.
 - Sending multiple GET(key) requests to the multiple replicas.
 It is then Observing the logs of different nodes,
@@ -122,7 +122,7 @@ Linearizable consistency is a model of consistency used in distributed systems w
 It is based on the idea that all operations on shared data must appear to execute atomically, as if they occurred at a single point in time.
 In linearizable consistency, each operation on shared data is assigned a unique timestamp, and all nodes must agree on the order of the operations.
 
-IMPLEMENTATION AND ARCHITECTURE
+### IMPLEMENTATION AND ARCHITECTURE
 
 Algorithm: Total Order Broadcast with Lamport Clocks.
 
@@ -149,7 +149,7 @@ In the diagram below, we are showing steps for
 ![linearizable](https://user-images.githubusercontent.com/95732659/235814161-d5ea3163-0530-4b5f-aac8-6ea50c0638c9.png)
 
 
-TESTING:
+### TESTING:
 - It is sending multiple SET(key, value ) requests to multiple replicas.
 - Sending multiple GET(key) requests to the multiple replicas.
 
